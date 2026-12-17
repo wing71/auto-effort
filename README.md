@@ -37,7 +37,7 @@ For ChatGPT, paste `chatgpt.en.txt` into Custom instructions.
 | `max` | several hard signals in a short request, repeated failures, or "think hard" |
 
 - "ok" and "continue" keep the level of the task in progress, up to `high`.
-- Three tool or command failures in a row raise the level by one. A long task alone does not.
+- Three tool or command failures in a row, including commands killed by a signal, raise the level by one. A long task alone does not.
 - Only what you typed counts. Automatic notices, conversation summaries and attached files are ignored.
 - If the model does not offer the chosen level, it uses the nearest one.
 
@@ -53,7 +53,7 @@ It matches words; it does not understand the request. On 157 phrases written by 
 | At most one level off | 98% |
 | `max` when it was not needed | 1 phrase |
 
-Those levels are also another model's opinion, so treat this as a rough measure. The phrases are in [`test/blind.json`](test/blind.json).
+Those levels are also another model's opinion, so treat this as a rough measure. The phrases are in [`test/blind.json`](https://github.com/wing71/auto-effort/blob/main/test/blind.json).
 
 ## Limits
 
@@ -69,6 +69,6 @@ Edit `DEFAULT_SETTINGS` near the top of `index.ts`. `maxLevel: "high"` stops the
 ## Contributing
 
 Wrong level? Open an issue with the phrase, the level you got and the level you expected.
-Tests need Node 22.18 or newer: `npm test`. Code comments are in Portuguese.
+The tests are in the repository, not in the release zip. With Node 22.18 or newer, clone it and run `npm test`. Code comments are in Portuguese.
 
 MIT license. Not affiliated with OpenCode, Anthropic, OpenAI or Google.

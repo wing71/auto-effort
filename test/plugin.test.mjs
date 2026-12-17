@@ -82,6 +82,42 @@ test("falhas seguidas sobem o nível; passos não", () => {
   assert.equal(run([user("1", "git status"), ...Array(8).fill(assistant)]).level, "medium")
 })
 
+test("comando morto por sinal ou tempo conta como falha", () => {
+  const request = user("1", "ajuste a cor do botão")
+  for (const code of ["143 (SIGTERM)", "137 (SIGKILL)", "unknown", "124"]) {
+    const messages = [request, assistant, exit(1), assistant, exit(code), assistant, exit(1)]
+    assert.equal(run(messages).level, "high", code)
+  }
+  assert.equal(run([request, ...failures(2), assistant, exit("0\n"), ...failures(2)]).level, "medium")
+})
+
+test("avisos são reconhecidos mesmo sem consultar a sessão", () => {
+  const notices = [
+    "New skills are available in addition to those previously listed:",
+    "The available skills have changed. This list supersedes the previous available skills list.",
+    "The following skills have changed. Each entry replaces the previously listed skill with the same ID:",
+    "The following skill IDs are no longer available and must not be used: x.",
+    "The following shell command was executed by the user:",
+    "The following MCP server instructions have changed.",
+    "Instructions for the following MCP servers are no longer available: x.",
+    "New tools are available:",
+    "The working directory has been changed to /x.",
+    "Today's date is now: x",
+  ]
+  for (const notice of notices) {
+    const state = run([user("1", "ajuste a cor do botão"), assistant, user("2", `${notice}\n${LOADED}`)])
+    assert.deepEqual([state.level, state.turnKey], ["medium", "1"], notice)
+  }
+  assert.equal(run([user("1", "The following function crashes on startup")]).level, "high")
+  assert.equal(run([user("1", "New button crashes on startup")]).level, "high")
+})
+
+test("ok com agradecimento herda a tarefa", () => {
+  for (const reply of ["ok, obrigado", "ok, valeu", "pode, obrigado", "sim, por favor", "tudo certo"]) {
+    assert.equal(run([user("1", "o jogo fecha sozinho"), assistant, user("2", reply)]).level, "high", reply)
+  }
+})
+
 test("teto configurável", () => {
   assert.equal(run([user("1", "ajuste"), ...failures(6)], { settings: { maxLevel: "high" } }).level, "high")
 })
@@ -99,7 +135,7 @@ test("escolha da opção do modelo", () => {
 })
 
 test("texto enorme não trava", () => {
-  for (const text of ["<div a>".repeat(150_000), " \n".repeat(500_000) + "x", "ok, ".repeat(260_000) + "z"]) {
+  for (const text of ["<div a>".repeat(150_000), " \n".repeat(500_000) + "x", "ok, ".repeat(260_000) + "z", "ok" + " ".repeat(19_000) + "x", "o que e um " + "a ".repeat(9_000) + "!"]) {
     const start = performance.now()
     m.classify_request(text)
     assert.ok(performance.now() - start < 3000)

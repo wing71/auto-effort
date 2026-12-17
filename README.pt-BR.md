@@ -37,7 +37,7 @@ No ChatGPT, cole `chatgpt.txt` nas Instruções personalizadas.
 | `max` | vários sinais difíceis num pedido curto, falhas repetidas ou "pense bem" |
 
 - "ok" e "continue" mantêm o nível da tarefa em andamento, até `high`.
-- Três falhas seguidas de ferramenta ou comando sobem um nível. Tarefa longa, sozinha, não sobe.
+- Três falhas seguidas de ferramenta ou comando, inclusive comando morto por sinal, sobem um nível. Tarefa longa, sozinha, não sobe.
 - Só conta o que você digitou. Avisos automáticos, resumos da conversa e arquivos anexados são ignorados.
 - Se o modelo não tiver o nível escolhido, usa o mais próximo.
 
@@ -53,7 +53,7 @@ Ele reconhece palavras; não entende o pedido. Em 157 frases escritas por outros
 | No máximo um nível de diferença | 98% |
 | `max` sem precisar | 1 frase |
 
-Esses níveis também são opinião de outro modelo, então é uma medida aproximada. As frases estão em [`test/blind.json`](test/blind.json).
+Esses níveis também são opinião de outro modelo, então é uma medida aproximada. As frases estão em [`test/blind.json`](https://github.com/wing71/auto-effort/blob/main/test/blind.json).
 
 ## Limites
 
@@ -69,6 +69,6 @@ Edite `DEFAULT_SETTINGS`, no começo do `index.ts`. `maxLevel: "high"` impede o 
 ## Contribuir
 
 Errou o nível? Abra uma issue com a frase, o nível que saiu e o que você esperava.
-Os testes pedem Node 22.18 ou mais novo: `npm test`.
+Os testes ficam no repositório, não no zip. Com Node 22.18 ou mais novo, clone e rode `npm test`.
 
 Licença MIT. Sem vínculo com OpenCode, Anthropic, OpenAI ou Google.

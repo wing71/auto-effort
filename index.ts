@@ -104,17 +104,19 @@ const SMALL_TALK =
 const THANKS =
   "((muito )?obrigad[oa]|valeu|vlw|thanks?( you)?( a lot| so much)?|thank you( so much)?|thx|show|top)"
 const ACK_RE = new RegExp(
-  `^((${HELLO}${SMALL_TALK}?)|${THANKS}|testando|teste)([\\s,.!]*(cara|mano|amigo|man|that worked|funcionou|deu certo))?[\\s.!?,]*$`,
+  `^((${HELLO}${SMALL_TALK}?)|tudo (bem|certo|bom)( ai)?(?= *\\?)|${THANKS}|testando|teste)([\\s,.!]*(cara|mano|amigo|man|that worked|funcionou|deu certo))?[\\s.!?,]*$`,
 )
 /** Cumprimento antes do pedido: sai antes de classificar. */
 const GREETING_RE = new RegExp(`^${HELLO}${SMALL_TALK}?[\\s,.!?:]+`)
 
-const GO = "(ok(ay)?|sim|beleza|blz|certo|perfeito|isso|entao|entendi|aprovad[oa]|yes|yep|sure|show|top|bora|vai|pode|manda|isso mesmo|pode ser|sounds good|looks good|yes please|please)"
+const GO = "(ok(ay)?|sim|beleza|blz|certo|perfeito|isso|entao|entendi|aprovad[oa]|yes|yep|sure|show|top|bora|vai|pode|manda|isso mesmo|tudo (bem|certo)|pode ser|sounds good|looks good|yes please|please)"
 const NEXT =
   "(continu[ae]r?|prossig[ao]|prossegue|segue|seguir|pode (seguir|continuar|fazer|mesclar|commitar|aplicar|ir)|faz(er)?( isso| ai)?|faca( isso)?|aplique|aplica|corrija|salve|encerre|registre|execut(e|ar)|go( ahead)?|do it|apply|continue|keep going|ship it|vai em frente|manda ver)"
 const INHERIT_RE = new RegExp(
-  `^(${GO}[\\s,.!]*){0,3}(${NEXT}( (de onde parou|do seu jeito|por favor|entao|agora))?)?[\\s.!,]*$`,
+  `^(${GO}[\\s,.!]*){0,3}(${NEXT}( (de onde parou|do seu jeito|por favor|entao|agora))?)?([\\s,.!]*(${THANKS}|por favor|please))?[\\s.!,]*$`,
 )
+/** Acima disso não é só um "ok". Também evita expressão regular lenta em texto longo. */
+const SHORT_REPLY = 120
 
 const MECHANICAL_RE =
   /^(ok,? )?(me )?(rod[ae]|abr[ae]|mostr[ae]|list[ae]|leia|(run|show|open|list|read)( me)?( the)?|cat|ls|dir|pwd|git (status|diff|log|branch|show)|(npm|pnpm|yarn|bun) (run )?[\w:-]+)\b( [^\s,;]+){0,4}[\s.!?]*$/
@@ -128,8 +130,27 @@ const HOW_TO_RE =
 const THIS_CODE_RE = /\b(ess[ea]s?|est[ea]s?|ness[ea]s?|dess[ea]s?|nest[ea]s?|this|these|that|our|noss[oa])\b/
 const MEANING_RE = /\b(o que (significa|quer dizer)|what does .{1,40} mean)\b/
 
+
+// Pergunta sobre um conceito, em uma frase só: "o que é um deadlock?". A palavra difícil é o
+// assunto, não a tarefa. Com artigo definido ("the build") ou gerúndio, fala de um caso concreto.
+const CONCEPT_RE =
+  /^(e )?((me )?(explica|explique|diz|diga) |(can you )?(explain|tell me) )?(o que (e|sao)|(qual )?(e )?a diferenca entre|(what( is|'?s| are) )?(the )?difference between|what( is|'?s| are))(( an?| uma?)? (?!(the|o|os|as|que|wrong|missing|needed|required|best|necessari\w+|precis\w+|melhor)\b)(?!\w+ing \w)[\w/+#.-]+( (?!(the|o|os|as|para|pra|to)\b)[\w/+#.-]+){0,9})[\s?.!]*$/
+/** "Uma frase.", "in one line": diz o tamanho da resposta, não muda a pergunta. */
+const BREVITY_RE =
+  /[\s,.;?!]+((responda |resuma |explique |answer )?((em|in) )?((so|apenas|just) )?(uma?|duas|dois|one|two|1|2) (frases?|linhas?|paragrafos?|palavras?|sentences?|lines?|words?)|resumidamente|briefly|em poucas palavras)[\s.!]*$/
+const INDEFINITE_RE = /\b(um|uma|an?|entre|between) /
+const HOW_IT_WORKS_RE = /^(me )?(explica|explique|explain) (como|how) /
+/** Só o nome do assunto, sem dizer o que fazer: "o algoritmo de dijkstra". */
+const BARE_TOPIC_RE = /^(o|a|os|as|the) [\w-]+( (de|do|da|of) [\w-]+)?[\s.!?]*$/
+const ACTION_RE =
+  /\b(refator(e|a|ar)|refactor|migr(e|a|ar|ate)|otimiz(e|a|ar)|optimize|audit(e|a|ar)?|investig(ue|a|ar|ate)|debug|corrij\w*|corrig\w*|arrum\w*|consert\w*|fix|projeto|project|codigo|code|meu|minha|my|aqui|here)\b/
+/** Como organizar algo é decisão de projeto, mesmo em forma de pergunta. */
+const DESIGN_QUESTION_RE =
+  /\b(melhor (jeito|forma|maneira)|best way|como (eu )?(devo|deveria)|how should (i|we))\b.{0,20}\b(estrutur|organiz|model|projet|structur|organis|design|architect|divid|split)/
+const TYPO_RE = /\b(erros? (de )?(digitacao|ortografia|portugues)|typos?|spelling (errors?|mistakes?))\b/
+
 const NO_PROBLEM_RE =
-  /\b(sem|nenhuma?|zero|0|no|without)( mais)?( nenhuma?)? (erros?|falhas?|fail(s|ed|ures?)?|bugs?|errors?|problemas?)\b|\b(error handling|tratamento de erros?|error (page|message)|(pagina|mensagem) de erro)\b/g
+  /\b(sem|nenhuma?|zero|0|no|without)( mais)?( nenhuma?)? (erros?|falhas?|fail(s|ed|ures?)?|bugs?|errors?|problemas?)\b|\b(nao|n) (tem|tenha|teve|ha|deu|da|de)( nenhum| mais)? (erros?|falhas?|bugs?|problemas?)\b|\b(doesn'?t|does not) have (any )?(errors?|bugs?|issues)\b|\b(error handling|tratamento de erros?|error (page|message)|(pagina|mensagem) de erro)\b/g
 
 const SYMPTOM_RE = new RegExp(
   [
@@ -148,7 +169,8 @@ const SYMPTOM_RE = new RegExp(
     "\\b(wrong|blank|slow(er|ly)?|laggy|randomly|twice|duplicated?s?|leak(s|ing)?|out of sync|missing)\\b",
     "\\b(does|do|did)(n'?t| not) (\\w+ )?(load|show|appear|open|start|save|send|respond|update|render|connect|run)\\b|\\bdoes nothing\\b",
     "\\b(stopped|stops|keeps?) \\w+ing\\b|\\b(logged|locked|timed|times) out\\b|\\b(is|are) not (being )?\\w+(ed|ing|ent)\\b",
-    "\\b(corromp\\w+|corrupt\\w*|dessincroniz\\w+|desync\\w*|drains?|drops? to|racing|fps|lag(s|ging)?|perde(m|ndo)? (a|o|as|os)|loses?|losing)\\b",
+    "\\b(corromp\\w+|corrupt\\w*|dessincroniz\\w+|desync\\w*|drains?|drops? to|racing|lag(s|ging)?|perde(m|ndo)? (a|o|as|os)|loses?|losing)\\b",
+    "\\bfps (baix\\w+|ca(i|iu|indo)|oscil\\w*|ruim|horrivel|despenc\\w*|drops?|dropp\\w+|is (low|bad))\\b|\\b(baixo|pouco|queda (de|no)|low|bad|only|so|a|at|to|pra|para)( \\d+)? fps\\b",
     "\\b(tak(es|ing)|lev(a|ando)|demor(a|ando)) .{0,12}\\d+ ?(s|seg\\w*|sec\\w*|min\\w*)\\b|\\bfechando sozinh|\\b(nao|n|not) chega\\b",
     "\\b(get|getting|returns?|throws?) an? (4|5)\\d\\d\\b|\\b(nobody|no one) can\\b|\\b(now|anymore) it (doesn'?t|won'?t)\\b|\\bwon'?t \\w+\\b",
   ].join("|"),
@@ -186,7 +208,10 @@ const DEEP_PATTERNS: readonly RegExp[] = [
 const BUILD_RE =
   /\b(implement\w*|(re)?cri(e|ar|a)|(re)?constru(a|ir)|desenvolv\w+|refaca|refazer|montar?|monte|build|create|adicion(a|e|ar)|add|faz(er)?|faca|quero um[a]?|make)\b/
 const PROJECT_RE = /\b(jogo|game|site|app|aplicativo|sistema|plataforma|servidor|server|api|plugin|mod|simulador(es)?)\b/
-const NEW_PROJECT_RE = new RegExp(`\\b(cri(e|ar|a)|constru(a|ir)|desenvolv\\w+|montar?|build|create)\\b.{0,25}${PROJECT_RE.source}`)
+/** O projeto é o que se constrói, não onde: "crie um site", e não "crie um botão no site". */
+const NEW_PROJECT_RE = new RegExp(
+  `\\b(cri(e|ar|a)|constru(a|ir)|desenvolv\\w+|implement(e|a|ar)?|montar?|build|create)( (?!(no|na|nos|nas|do|da|dos|das|de|em|pro|pra|para|ao|in|on|to|for|of|into)\\b)[\\w-]+){0,3} ${PROJECT_RE.source}`,
+)
 const BREADTH_RE = /\b(tudo|todos|todas|cada um|cada uma|inteir[oa]|everything|all the)\b/
 const RISK_RE =
   /\b(apag|delet|exclu|remov|limp|reescrev|drop)\w*\b.{0,50}\b(banco|database|tabelas?|tables?|historico|history|saves?|backups?|branch|producao|production|repositorio|repository)\b|\bforce.?push\b|\bforca\w* o push\b|\breset --hard\b|\bem producao\b/
@@ -221,8 +246,10 @@ export function classify_request(text: string): Verdict {
   const has_attachment = without_attachments !== text.slice(0, MAX_TEXT)
   const full = normalize(without_attachments).trim()
   if (full.length === 0) return has_attachment ? "medium" : "inherit"
-  if (ACK_RE.test(full)) return "ack"
-  if (INHERIT_RE.test(full)) return "inherit"
+  if (full.length <= SHORT_REPLY) {
+    if (ACK_RE.test(full)) return "ack"
+    if (INHERIT_RE.test(full)) return "inherit"
+  }
 
   // Código colado, URLs e caminhos não dizem o quanto o pedido é difícil.
   const prose = full
@@ -232,6 +259,7 @@ export function classify_request(text: string): Verdict {
     .replace(/https?:\/\/\S+/g, " ")
     .replace(/\b[a-z]:\\\S+/g, " ")
     .replace(NO_PROBLEM_RE, " ")
+    .replace(TYPO_RE, "typo")
     .replace(/[ \t]+/g, " ")
     .trim()
 
@@ -241,6 +269,7 @@ export function classify_request(text: string): Verdict {
   if (symptom) score += 2
   if (RETRY_RE.test(prose)) score += 1
   if (RISK_RE.test(prose)) score += 2
+  if (DESIGN_QUESTION_RE.test(prose)) score += 2
   if (INTERMITTENT_RE.test(prose)) score += symptom || deep > 0 ? 2 : 1
   if (NO_CLUE_RE.test(prose)) score += 1
   // Construir várias partes: "login com google, recuperação de senha e tela de perfil".
@@ -255,10 +284,15 @@ export function classify_request(text: string): Verdict {
   let level: Level = score >= 5 && prose.length <= LONG_TEXT ? "max" : score >= 2 ? "high" : "medium"
   if (score === 0 && !has_attachment) {
     if (MECHANICAL_RE.test(prose)) level = "low"
+    else if (prose.length <= 90 && TYPO_RE.test(prose) && !/ (e|and) |,/.test(prose)) level = "low"
     else if (prose.length <= 90 && FACT_QUESTION_RE.test(prose)) level = "low"
     else if (prose.length <= 110 && HOW_TO_RE.test(prose) && !THIS_CODE_RE.test(prose)) level = "low"
   }
   if (prose.length <= 90 && MEANING_RE.test(prose) && !THIS_CODE_RE.test(prose)) level = "low"
+  if (prose.length <= 110 && !has_attachment && !THIS_CODE_RE.test(prose) && !ACTION_RE.test(prose)) {
+    if (CONCEPT_RE.test(prose.replace(BREVITY_RE, "")) && (!symptom || INDEFINITE_RE.test(prose))) level = "low"
+    else if (score === 2 && !symptom && (HOW_IT_WORKS_RE.test(prose) || BARE_TOPIC_RE.test(prose))) level = "medium"
+  }
   if (THINK_MORE_RE.test(prose)) level = highest(shift_level(level, 1), "high")
   else if (THINK_LESS_RE.test(prose)) level = shift_level(level, -1)
   return level
@@ -275,17 +309,31 @@ function message_text(message: MessageLike): string {
     .join("\n")
 }
 
-/** Comando que terminou com código diferente de zero chega como resultado normal. */
+/**
+ * Comando que terminou mal chega como resultado normal. O fim pode ser "Exit code: 1",
+ * "Exit code: 143 (SIGTERM)" ou "Exit code: unknown"; com sucesso, o OpenCode não escreve a linha.
+ */
 function is_failure(part: PartLike): boolean {
   if (part.result?.type === "error") return true
   const value = part.result?.value
   const last = Array.isArray(value) ? (value[value.length - 1] as PartLike | undefined)?.text : value
-  return typeof last === "string" && /(^|\n)Exit code: [1-9]\d*\s*$/.test(last)
+  return typeof last === "string" && /(^|\n)Exit code: (?!0\s*$)\S[^\n]*\s*$/.test(last)
 }
 
 // Reserva para quando a sessão não puder ser consultada.
-const AUTOMATIC_RE =
-  /^\s*(<[a-z][\w-]*[ >]|Instructions from: |User requested that active |The server restarted |## Objective\b)/
+const AUTOMATIC_RE = new RegExp(
+  "^\\s*(" +
+    [
+      "<[a-z][\\w-]*[ >]",
+      "## Objective\\b",
+      "Instructions (from: |for the following MCP servers )",
+      "(New|Your|The previous working directory) instructions (apply from|as the|no longer apply)",
+      "User requested that active |The server restarted |The working directory has been changed to |Today's date",
+      "(The following|The available|New) (skills?|tools?|tool namespaces|MCP servers?|machines|project references|environment secrets) ",
+      "The following shell command was executed by the user:",
+    ].join("|") +
+    ")",
+)
 
 /**
  * O OpenCode entrega avisos automáticos, skills e resumos com papel "user". Só conta como pedido
