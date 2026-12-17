@@ -1,0 +1,10 @@
+{
+  "name": "auto-effort",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Picks the reasoning effort for each request in OpenCode",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": { "test": "node --import ./test/stub.mjs --test test/*.test.mjs" }
+}

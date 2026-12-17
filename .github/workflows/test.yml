@@ -1,0 +1,29 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - name: install.sh
+        if: runner.os != 'Windows'
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.gemini"
+          echo mine > "$HOME/.codex/AGENTS.md"
+          ./install.sh && ./install.sh
+          cmp index.ts "$HOME/.config/opencode/plugins/auto-effort/index.ts"
+          cmp rule.md "$HOME/.claude/CLAUDE.md"
+          ./install.sh off
+          test -e "$HOME/.config/opencode/plugins/auto-effort/OFF"
+          test ! -e "$HOME/.claude/CLAUDE.md"
+          test "$(cat "$HOME/.codex/AGENTS.md")" = mine
